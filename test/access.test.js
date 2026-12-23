@@ -7,6 +7,7 @@ test('export stays private on ordinary deployments', () => {
   const config = JSON.parse(readFileSync('wrangler.jsonc','utf8'));
   assert.equal(config.workers_dev,false);
   assert.equal(config.preview_urls,false);
+  assert.deepEqual(config.routes,[{pattern:'soko-kun-stats.a11v.dev',custom_domain:true}]);
   assert.equal(config.observability.enabled,true);
   assert.equal(config.vars.PI_AUDIENCE,undefined);
 });
