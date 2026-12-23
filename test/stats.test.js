@@ -157,8 +157,8 @@ test('GitHub metrics distinguish retries, shared observations, missing headers a
   await worker.scheduled({},env);
   assert.equal(request.mock.callCount(),5);
   assert.deepEqual(logs.filter(row=>row.event==='github'),[
-    {event:'github',warehouse:'obs',day:today,requests:3,responses:3,rateSamples:3,minRemaining:0,retries:1},
-    {event:'github',warehouse:'audio',day:today,requests:2,responses:1,rateSamples:0,minRemaining:null,retries:2}
+    {event:'github',warehouse:'obs',day:today,requests:3,responses:3,stopStatus:403,rateSamples:3,minRemaining:0,retries:1},
+    {event:'github',warehouse:'audio',day:today,requests:2,responses:1,stopStatus:null,rateSamples:0,minRemaining:null,retries:2}
   ]);
   assert.doesNotMatch(JSON.stringify([logs,errors.mock.calls.map(c=>c.arguments)]),/sensitive/);
 });

@@ -34,6 +34,7 @@ function githubRequest(metrics) {
     metrics.requests++;
     const response = await fetch(url, options);
     metrics.responses++;
+    if ([401,403,429].includes(response.status)) metrics.stopStatus = response.status;
     const raw = response.headers.get('x-ratelimit-remaining');
     if (/^[0-9]+$/.test(raw) && Number.isSafeInteger(Number(raw))) {
       metrics.rateSamples++;
@@ -99,7 +100,7 @@ export default {
     // Cap the number of requests and D1 calls across both catalogs.
     let complete=true;
     for (const key of warehouses) {
-      const metrics = {event:'github',warehouse:key,day,requests:0,responses:0,rateSamples:0,minRemaining:null,retries:0};
+      const metrics = {event:'github',warehouse:key,day,requests:0,responses:0,stopStatus:null,rateSamples:0,minRemaining:null,retries:0};
       try { if (!await sync(env,key,day,Math.floor(6/warehouses.length),metrics)) complete=false; }
       catch { complete=false; console.error('catalog update failed',key); }
       finally { if (metrics.requests) console.log(JSON.stringify(metrics)); }

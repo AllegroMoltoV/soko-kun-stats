@@ -16,13 +16,13 @@ The deploy script runs the tests before invoking `wrangler deploy`. Plain `wrang
 Confirm `WAREHOUSES=obs,audio`, the UTC schedule `*/15 * * * *`, the shared D1 binding `DB` and both service bindings `OBS` and `AUDIO`. During a pause expect `WAREHOUSES=paused`. A pause leaves the last accepted rankings visible. After resuming, verify delivery to both catalogs at the next scheduled run. Check the first fresh observations after the UTC date changes. Existing daily totals can satisfy a run without a GitHub request. Each scheduled run attempts up to three outstanding repositories per catalog. Allow multiple runs and compare the full roster against the daily rows.
 For each catalog that contacts GitHub, filter Worker logs by `event=github`, UTC `day` and `warehouse`. Each run reports:
 
-- `requests` counts attempts, including network failures. `responses` counts HTTP responses, including errors.
+- `requests` counts attempts, including network failures. `responses` counts HTTP responses, including errors. `stopStatus` identifies a 401, 403 or 429 response that stops the batch and is null otherwise.
 - `rateSamples` counts valid `X-RateLimit-Remaining` values. `minRemaining` is the smallest observed value in this run. Zero means exhaustion. Null means no valid sample. Compare the sample count with the request count before drawing conclusions.
 - `retries` counts repositories fetched again after an earlier attempt in the same UTC day. Reusing another catalog's observation does not count.
 
 A run without GitHub requests emits no GitHub summary. Check publication logs separately. Their `remaining` field counts outstanding repositories.
 
-If private export is enabled, preserve the dedicated hostname, Access policy and `PI_AUDIENCE` across deployments. Before deploying, verify that the deployment configuration retains the route and audience. Repeat the [collector access checks](collector.md#prepare-the-collector) after deployment. Leave the endpoint disabled until its access controls are verified with a protected test setup.
+If private export is enabled, preserve the dedicated hostname, Access policy and `PI_AUDIENCE` across deployments. Store the audience as a Worker secret using `npx wrangler secret put PI_AUDIENCE` after configuring Access. Keep the custom domain in `wrangler.jsonc` and verify the secret binding separately. Repeat the [collector access checks](collector.md#prepare-the-collector) after deployment. Leave the endpoint disabled until its access controls are verified with a protected test setup.
 
 ## Verify a publication
 
