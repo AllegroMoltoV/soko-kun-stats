@@ -8,7 +8,9 @@
     "enabled": true
   },
   "triggers": {
-    "crons": []
+    "crons": [
+      "*/15 * * * *"
+    ]
   },
   "d1_databases": [
     {
@@ -18,6 +20,13 @@
     }
   ],
   "vars": {
-    "WAREHOUSES": ""
-  }
+    "WAREHOUSES": "obs"
+  },
+  "services": [
+    {
+      "binding": "OBS",
+      "service": "plugin-soko-kun-production",
+      "entrypoint": "Statistics"
+    }
+  ]
 }

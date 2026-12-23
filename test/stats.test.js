@@ -14,6 +14,7 @@ const release={id:22,draft:false,prerelease:true,published_at:day,tag_name:'v1',
 function database() {
   const sql=new DatabaseSync(':memory:');
   sql.exec(readFileSync('migrations/0001_daily.sql','utf8'));
+  sql.exec(readFileSync('migrations/0002_close_day.sql','utf8'));
   const db={
     prepare(query) {
       const stmt=sql.prepare(query);
@@ -51,6 +52,7 @@ test('atomic observations and shared export retain empty releases',async()=>{
   await observe(db,'audio',target,day,null);
   await assert.rejects(observe(db,'obs',{...target,id:10},day,data));
   db.prepare('INSERT INTO archive VALUES(1,?)').bind(day).run();
+  await assert.rejects(observe(db,'obs',{...target,id:10},day,summarize([])), /Day already closed/);
   const result=await (await exportDay(db,day)).json();
   const sample=JSON.parse(readFileSync('contracts/day.json','utf8'));
   result.observations[0].observed_at=sample.observations[0].observed_at;
@@ -85,6 +87,9 @@ test('scheduled jobs tolerate a failed warehouse, replays and a missing reposito
     assert.equal(result.entries.find(x=>x.id===7).total,15);
     assert.equal(result.entries.find(x=>x.id===8).total,null);
     assert.equal(result.generation,2);
+    assert.equal(DB.prepare('SELECT count(*) AS n FROM archive').first().n,0);
+    env.WAREHOUSES='audio';
+    await worker.scheduled({},env);
     assert.equal(DB.prepare('SELECT through FROM archive').first().through,shift(date(Date.now()),-1));
   } finally {globalThis.fetch=orig}
 });
