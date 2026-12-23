@@ -2,7 +2,7 @@
 
 ## Select the deployment mode
 
-Before deploying, run the [publication queries](#verify-a-publication). Require both `obs` and `audio` rows with their ranking cutoffs and generation counters. Schema migrations alone cannot restore these values. If a row is missing, suspend collection and restore the shared D1 from a verified backup. Reconcile the history and counters with both catalogs before resuming. A producer generation must never regress behind the accepted generation.
+Before deploying, manually run the [publication queries](#verify-a-publication). Require both `obs` and `audio` rows with their ranking cutoffs and generation counters. Schema migrations alone cannot restore these values. If a row is missing, suspend collection and restore the shared D1 from a verified backup. Reconcile the history and counters with both catalogs before resuming. A producer generation must never regress behind the accepted generation.
 
 Run `npm ci` from the repository root. Check the active version, Cron trigger, database and service bindings before and after each deployment. Both catalogs must expose the named `Statistics` entrypoint. Keep a dedicated public-read-only GitHub credential in the Worker secret `GITHUB_TOKEN`. When rotating it, verify a fresh observation before revoking the previous credential.
 
@@ -36,7 +36,7 @@ FROM stats_publication WHERE singleton = 1;
 
 1. If delivery fails, preserve the last accepted packet. Check the service binding, roster, generation and Worker logs. The other catalog can continue to receive deliveries. Never reset either generation.
 2. If the shared D1 is unavailable, preserve the last working display until the data can be verified. For a code rollback, use a version that supports both catalogs and confirm the actual schedule and targets.
-3. Before reverting to local collection, pause both catalogs, wait for in-flight updates to finish and back up all three databases. Use catalog versions that support the local reader and writer. Keep them in `live` until reconciliation is complete. Restore each active window of non-null daily totals to `download_snapshots` by mapping GitHub repository IDs to internal plugin IDs. Preserve `inspected_day` and `inspection_attempt`.
+3. Before reverting to local collection, pause both catalogs, wait for in-flight updates to finish and back up all three databases. Use catalog versions that support the local reader and writer. Keep them in `live` until reconciliation is complete. Rebuild each `download_snapshots` table from exactly the active window of non-null daily totals, mapping GitHub repository IDs to internal plugin IDs. Stage and verify the replacement before applying it. Check for extra rows outside the window and stale totals on missing days. Preserve `inspected_day` and `inspection_attempt`.
 4. Compare every date, total and rank before switching the rollback versions to `local`. Before resuming central collection, freeze local writes, reconcile any new daily rows and cutoffs, and compare both accepted packets with local results before returning to `live`. Use the [publication checks](#verify-a-publication) above.
 
 Keep the [analysis collector](collector.md) disabled until the host handoff and export access checks are complete.
