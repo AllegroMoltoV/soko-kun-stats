@@ -152,7 +152,9 @@ def main():
     url = os.environ["STATS_URL"]
     parsed = urlsplit(url)
     require(parsed.scheme == "https" and parsed.path == "/v1/daily" and not parsed.query)
-    headers = {"CF-Access-Client-Id": os.environ["CF_ACCESS_CLIENT_ID"],
+    # Cloudflare can reject urllib's default user agent before Access evaluates the token.
+    headers = {"User-Agent": "soko-kun-stats/1.0 (+https://github.com/AllegroMoltoV/soko-kun-stats)",
+               "CF-Access-Client-Id": os.environ["CF_ACCESS_CLIENT_ID"],
                "CF-Access-Client-Secret": os.environ["CF_ACCESS_CLIENT_SECRET"]}
     client = build_opener(NoRedirect())
 
