@@ -13,9 +13,16 @@ Run `npm ci` from the repository root. Check the active version, Cron trigger, d
 
 The deploy script runs the tests before invoking `wrangler deploy`. Plain `wrangler deploy` uses the same active defaults without the test step. Any ordinary deployment ends a pause. Check for an intentional pause before updating the code.
 
-Confirm `WAREHOUSES=obs,audio`, the UTC schedule `*/15 * * * *`, the shared D1 binding `DB` and both service bindings `OBS` and `AUDIO`. During a pause expect `WAREHOUSES=paused`. A pause leaves the last accepted rankings visible. After resuming, verify delivery to both catalogs at the next scheduled run. Check the first fresh observations after the UTC date changes. Existing daily totals can satisfy a run without a GitHub request. Each scheduled run attempts up to three outstanding repositories per catalog. Allow multiple runs and compare the full roster against the daily rows. The Worker does not log GitHub rate-limit response headers.
+Confirm `WAREHOUSES=obs,audio`, the UTC schedule `*/15 * * * *`, the shared D1 binding `DB` and both service bindings `OBS` and `AUDIO`. During a pause expect `WAREHOUSES=paused`. A pause leaves the last accepted rankings visible. After resuming, verify delivery to both catalogs at the next scheduled run. Check the first fresh observations after the UTC date changes. Existing daily totals can satisfy a run without a GitHub request. Each scheduled run attempts up to three outstanding repositories per catalog. Allow multiple runs and compare the full roster against the daily rows.
+For each catalog that contacts GitHub, filter Worker logs by `event=github`, UTC `day` and `warehouse`. Each run reports:
 
-If private export is enabled, preserve the dedicated hostname, Access policy and `PI_AUDIENCE` across deployments. Before deploying, verify that the deployment configuration retains the route and audience. Repeat the [collector access checks](collector.md#prepare-the-collector) after deployment. Leave the endpoint disabled until its access controls are verified with a protected test setup.
+- `requests` counts attempts, including network failures. `responses` counts HTTP responses, including errors. `stopStatus` identifies a 401, 403 or 429 response that stops the batch and is null otherwise.
+- `rateSamples` counts valid `X-RateLimit-Remaining` values. `minRemaining` is the smallest observed value in this run. Zero means exhaustion. Null means no valid sample. Compare the sample count with the request count before drawing conclusions.
+- `retries` counts repositories fetched again after an earlier attempt in the same UTC day. Reusing another catalog's observation does not count.
+
+A run without GitHub requests emits no GitHub summary. Check publication logs separately. Their `remaining` field counts outstanding repositories.
+
+If private export is enabled, preserve the dedicated hostname, Access policy and `PI_AUDIENCE` across deployments. Store the audience as a Worker secret using `npx wrangler secret put PI_AUDIENCE` after configuring Access. Keep the custom domain in `wrangler.jsonc` and verify the secret binding separately. Repeat the [collector access checks](collector.md#prepare-the-collector) after deployment. Leave the endpoint disabled until its access controls are verified with a protected test setup.
 
 ## Verify a publication
 
@@ -41,4 +48,4 @@ FROM stats_publication WHERE singleton = 1;
 3. Before reverting to local collection, pause both catalogs, wait for in-flight updates to finish and back up all three databases. Use catalog versions that support the local reader and writer. Keep them in `live` until reconciliation is complete. Rebuild each `download_snapshots` table from exactly the active window of non-null daily totals, mapping GitHub repository IDs to internal plugin IDs. Stage and verify the replacement before applying it. Check for extra rows outside the window and stale totals on missing days. Preserve `inspected_day` and `inspection_attempt`.
 4. Compare every date, total and rank before switching the rollback versions to `local`. To return to central collection, freeze local writes and reconcile new daily rows and cutoffs. Resume collection with `npm run deploy`. Wait for both catalogs to accept a newer generation. Compare both new packets with local results before returning the rollback versions to `live`. Then deploy the current catalog versions. Use the [publication checks](#verify-a-publication) above.
 
-Keep the [analysis collector](collector.md) disabled until the host handoff and export access checks are complete.
+Follow the [collector checks](collector.md) before importing history or enabling the timer.

@@ -2,12 +2,16 @@
 
 ## Prepare the collector
 
-Wait for the host handoff and verified daily observations from both catalogs. The initial import must include the earliest retained date from both catalogs. Keep the existing receiver, network configuration and credentials separate.
+After host handoff, use closed historical totals for the first manual sync. Keep the timer disabled. The initial import must include the earliest retained date from both catalogs. Keep the existing receiver, network configuration and credentials separate.
 
 1. Protect a dedicated HTTPS endpoint with a Cloudflare Access Service Auth policy limited to the collector's service token. Keep workers.dev and preview URLs disabled. Set `PI_AUDIENCE` to that application's audience only after the policy is in place.
 2. Verify rejection for an unauthenticated client and an unrelated service token. With the collector token verify rejection of update requests, then check the [range and a closed daily packet](data.md#private-export). Leave the timer off if any check fails.
 3. Use the unprivileged `soko-stats` account and the paths in the [service unit](../pi/soko-stats.service). Install [sync.py](../pi/sync.py) at `/opt/soko-stats/sync.py`. Protect the service environment file `/etc/soko-stats/credentials` and set `STATS_URL` to an HTTPS URL with the exact path `/v1/daily` and no query string, plus `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Keep values out of source control, command lines and logs.
-4. Check host capacity and set resource limits appropriate to the receiver's normal load. Run the service once before enabling the [persistent timer](../pi/soko-stats.timer). Confirm the receiver is unaffected and compare the imported dates, counts and totals with D1. The timer runs at 03:00 UTC (12:00 JST). Verify the [closed date range](data.md#private-export) before comparing the [offline report](data.md#offline-report) with the archive. For file-level changes, wait for two consecutive closed dates with successful file observations.
+4. Check host capacity and set resource limits appropriate to the receiver's normal load. Start the service manually. Compare every closed date, catalog, repository ID, status and total with D1. Repeat the sync and check that the same range produces no changes. Confirm the receiver remains healthy.
+
+## Enable scheduled imports
+
+Verify fresh daily observations and delivery for both catalogs before enabling the [persistent timer](../pi/soko-stats.timer). Historical totals alone cannot verify file collection. The timer runs at 03:00 UTC (12:00 JST). Verify the [closed date range](data.md#private-export) before comparing the [offline report](data.md#offline-report) with the archive. For file-level changes, wait for two consecutive closed dates with successful file observations.
 
 ## Resume or repair
 

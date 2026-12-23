@@ -29,7 +29,22 @@ export async function observe(db, warehouse, target, day, data) {
   await db.batch(ops);
 }
 
-async function sync(env, warehouse, day, limit) {
+function githubRequest(metrics) {
+  return async (url, options) => {
+    metrics.requests++;
+    const response = await fetch(url, options);
+    metrics.responses++;
+    if ([401,403,429].includes(response.status)) metrics.stopStatus = response.status;
+    const raw = response.headers.get('x-ratelimit-remaining');
+    if (/^[0-9]+$/.test(raw) && Number.isSafeInteger(Number(raw))) {
+      metrics.rateSamples++;
+      metrics.minRemaining = Math.min(metrics.minRemaining ?? Infinity, Number(raw));
+    }
+    return response;
+  };
+}
+
+async function sync(env, warehouse, day, limit, metrics) {
   const db = env.DB;
   const service = env[warehouse.toUpperCase()];
   const targets = validateTargets(await service.targets(warehouse));
@@ -47,15 +62,22 @@ async function sync(env, warehouse, day, limit) {
   }
   if (ops.length) await db.batch(ops);
   let recorded = 0;
+  const request = githubRequest(metrics);
   for (const target of missing.slice(0,limit)) {
-    await statement(db,'INSERT OR REPLACE INTO attempts VALUES(?,?,?)',warehouse,target.id,Date.now()).run();
+    const now = Date.now();
+    check(date(now)===day);
+    await statement(db,'INSERT OR REPLACE INTO attempts VALUES(?,?,?)',warehouse,target.id,now).run();
     try {
-      const data = observed.has(target.id) ? null : await collect(target,env.GITHUB_TOKEN);
+      let data = null;
+      if (!observed.has(target.id)) {
+        if (attempts.has(target.id) && date(attempts.get(target.id))===day) metrics.retries++;
+        data = await collect(target,env.GITHUB_TOKEN,request);
+      }
       check(date(Date.now())===day);
       await observe(db,warehouse,target,day,data);
       recorded++;
     } catch (error) {
-      console.error('observation failed', warehouse,target.id,error.message);
+      console.error('observation failed', warehouse,target.id);
       if (/GitHub (401|429|403)/.test(error.message)) break;
     }
   }
@@ -78,8 +100,10 @@ export default {
     // Cap the number of requests and D1 calls across both catalogs.
     let complete=true;
     for (const key of warehouses) {
-      try { if (!await sync(env,key,day,Math.floor(6/warehouses.length))) complete=false; }
-      catch (e) { complete=false; console.error('catalog update failed',key,e.message); }
+      const metrics = {event:'github',warehouse:key,day,requests:0,responses:0,stopStatus:null,rateSamples:0,minRemaining:null,retries:0};
+      try { if (!await sync(env,key,day,Math.floor(6/warehouses.length),metrics)) complete=false; }
+      catch { complete=false; console.error('catalog update failed',key); }
+      finally { if (metrics.requests) console.log(JSON.stringify(metrics)); }
     }
     if (complete && date(Date.now())===day) {
       await statement(env.DB,'INSERT INTO archive VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET through=max(through,excluded.through)',shift(day,-1)).run();
