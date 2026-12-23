@@ -11,7 +11,7 @@ Wait for the host handoff and verified daily observations from both catalogs. Th
 
 ## Resume or repair
 
-The collector stores a validated JSON packet per UTC date in `/var/lib/soko-stats/stats.sqlite`. It resumes on the day after the latest committed date. The collector reserves a sibling SQLite file ending in `.lock` for the duration of each import or correction. A competing writer exits immediately. Wait for the active job to finish before retrying. Leave the lock file in place.
+The collector stores a validated JSON packet per UTC date in `/var/lib/soko-stats/stats.sqlite`. It resumes on the day after the latest committed date. The collector reserves a sibling SQLite file ending in `.lock` for the duration of each import or correction. A competing writer exits immediately. Wait for the active job to finish before retrying. Leave the lock file in place. Before upgrading, stop the timer and wait for any running collector to exit. Install and verify the replacement before restoring the previous timer state.
 
 - After an interruption, restart the service. The previous successful dates remain committed.
 - For a known correction, stop the timer and wait for any active run to finish. Run the collector as the service account with the same protected environment and `--replace YYYY-MM-DD`. Only a previously imported date within the export range is eligible.

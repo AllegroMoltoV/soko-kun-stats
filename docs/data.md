@@ -46,7 +46,7 @@ The collector writes a JSON array to standard output. Each row contains the late
 | `comparable` | The latest measured total and a numeric total for the preceding UTC date are available. |
 | `no_baseline` | The latest measured total has no numeric total on the preceding UTC date. |
 | `legacy` | The current catalog total came from historical data without file details. |
-| `missing` | The current catalog row records an unsuccessful measurement. |
+| `missing` | The daily total is unavailable. This includes repositories that were never attempted. |
 | `absent` | The previous catalog row has no corresponding row in the latest packet. |
 | `outside_response` | A previous release or asset is absent from its repository's latest successful response. |
 | `unobserved` | A previous repository, release or asset lacks a current repository observation. The cause is unknown. |
