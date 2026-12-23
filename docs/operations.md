@@ -13,7 +13,9 @@ Run `npm ci` from the repository root. Check the active version, Cron trigger, d
 
 The deploy script runs the tests before invoking `wrangler deploy`. Plain `wrangler deploy` uses the same active defaults without the test step. Any ordinary deployment ends a pause. Check for an intentional pause before updating the code.
 
-Confirm `WAREHOUSES=obs,audio`, the UTC schedule `*/15 * * * *`, the shared D1 binding `DB` and both service bindings `OBS` and `AUDIO`. During a pause expect `WAREHOUSES=paused`. A pause leaves the last accepted rankings visible. After resuming, verify delivery to both catalogs at the next scheduled run. Check the first fresh observations after the UTC date changes. Existing daily totals can satisfy a run without a GitHub request.
+Confirm `WAREHOUSES=obs,audio`, the UTC schedule `*/15 * * * *`, the shared D1 binding `DB` and both service bindings `OBS` and `AUDIO`. During a pause expect `WAREHOUSES=paused`. A pause leaves the last accepted rankings visible. After resuming, verify delivery to both catalogs at the next scheduled run. Check the first fresh observations after the UTC date changes. Existing daily totals can satisfy a run without a GitHub request. Each scheduled run attempts up to three outstanding repositories per catalog. Allow multiple runs and compare the full roster against the daily rows. The Worker does not log GitHub rate-limit response headers.
+
+If private export is enabled, preserve the dedicated hostname, Access policy and `PI_AUDIENCE` across deployments. Before deploying, verify that the deployment configuration retains the route and audience. Repeat the [collector access checks](collector.md#prepare-the-collector) after deployment. Leave the endpoint disabled until its access controls are verified with a protected test setup.
 
 ## Verify a publication
 
@@ -24,7 +26,7 @@ SELECT warehouse, cutoff, generation FROM publication;
 ```
 
 ```sql
-SELECT mode, generation, json_array_length(entries) AS candidates
+SELECT generation, json_array_length(entries) AS candidates
 FROM stats_publication WHERE singleton = 1;
 ```
 

@@ -33,6 +33,23 @@ The Worker orders candidates by weekly increase, then repository name using `loc
 
 `GET /v1/daily` returns `version`, `first` and `through`. An empty `?day=` also returns this range. Adding `?day=YYYY-MM-DD` returns a [version 1 daily packet](../contracts/day.json). IDs are decimal strings. The counts array follows the order `daily`, `observations`, `editions`, `files`.
 
-A successful run across all enabled catalogs can close the preceding UTC date even if some repositories are missing. A date in range can have empty arrays. Closed dates are protected against late native inserts.
+A run that completes processing for both catalogs advances `through` to the preceding UTC date even if individual repositories are missing. A closed date is eligible for export. Closure does not guarantee a successful measurement for every repository. For example, measurements from December 24 UTC become eligible on December 25 UTC at the earliest. Comparing file counts from December 24 and 25 requires both days to have closed, no earlier than December 26 UTC. A date in range can have empty arrays. Closed dates are protected against late native inserts.
 
 The endpoint returns 404 when disabled, 403 for an unexpected Access audience, 405 for a non-GET request to the enabled endpoint, 503 before a range is available and 400 for an invalid or out-of-range date.
+
+## Offline report
+
+The collector writes a JSON array to standard output. Each row contains the latest UTC date, scope, ID, state, total and change. Scope is `obs` or `audio` for a catalog total by repository ID, `repo` for a shared observation, `release` for a sum by release ID, or `asset` for a file by asset ID. A `day` row identifies an empty packet. A database with no imported dates yields an empty array.
+
+| State | Meaning |
+| --- | --- |
+| `comparable` | The latest measured total and a numeric total for the preceding UTC date are available. |
+| `no_baseline` | The latest measured total has no numeric total on the preceding UTC date. |
+| `legacy` | The current catalog total came from historical data without file details. |
+| `missing` | The current catalog row records an unsuccessful measurement. |
+| `absent` | The previous catalog row has no corresponding row in the latest packet. |
+| `outside_response` | A previous release or asset is absent from its repository's latest successful response. |
+| `unobserved` | A previous repository, release or asset lacks a current repository observation. The cause is unknown. |
+| `empty` | The latest packet has no rows. ID, total and change are null. |
+
+Change is the latest total minus the previous day's total, including decreases and comparisons involving numeric legacy totals. If either side is absent or null, change is null. A recorded zero is a numeric total. Missing days in the local date sequence block synchronization.
