@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "day": "2026-12-20",
+  "counts": [
+    2,
+    1,
+    2,
+    1
+  ],
+  "daily": [
+    {
+      "warehouse": "obs",
+      "repo": "7",
+      "total": 15,
+      "status": "ok"
+    },
+    {
+      "warehouse": "audio",
+      "repo": "7",
+      "total": 15,
+      "status": "ok"
+    }
+  ],
+  "observations": [
+    {
+      "repo": "7",
+      "total": 15,
+      "slug": "example-user/example",
+      "observed_at": "2026-12-20T00:00:00.000Z"
+    }
+  ],
+  "editions": [
+    {
+      "repo": "7",
+      "release": "22",
+      "tag": "v1",
+      "published": "2026-12-20"
+    },
+    {
+      "repo": "7",
+      "release": "23",
+      "tag": "v1",
+      "published": "2026-12-20"
+    }
+  ],
+  "files": [
+    {
+      "release": "22",
+      "asset": "32",
+      "name": "example.zip",
+      "created": "2026-12-20",
+      "downloads": 15
+    }
+  ]
+}

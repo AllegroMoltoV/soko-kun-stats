@@ -1,0 +1,15 @@
+[Unit]
+Description=Import closed daily release statistics
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=soko-stats
+StateDirectory=soko-stats
+EnvironmentFile=/etc/soko-stats/credentials
+ExecStart=/usr/bin/python3 /opt/soko-stats/sync.py
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0077

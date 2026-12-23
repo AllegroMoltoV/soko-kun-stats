@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+.logs/
+.tmp/
+.reports/
+*.sqlite*
+__pycache__/
+*.sql.bak
+*.log
