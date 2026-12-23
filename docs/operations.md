@@ -22,7 +22,7 @@ For each catalog that contacts GitHub, filter Worker logs by `event=github`, UTC
 
 A run without GitHub requests emits no GitHub summary. Check publication logs separately. Their `remaining` field counts outstanding repositories.
 
-If private export is enabled, preserve the dedicated hostname, Access policy and `PI_AUDIENCE` across deployments. Store the audience as a Worker secret using `npx wrangler secret put PI_AUDIENCE` after configuring Access. Keep the custom domain in `wrangler.jsonc` and verify the secret binding separately. Repeat the [collector access checks](collector.md#prepare-the-collector) after deployment. Leave the endpoint disabled until its access controls are verified with a protected test setup.
+The [custom domain](../wrangler.jsonc) serves only the collector. Before deploying, verify the Access application covers the entire hostname and its only policy allows the dedicated service token using Service Auth. Store the audience as a Worker secret using `npx wrangler secret put PI_AUDIENCE` after configuring Access. Keep the custom domain in `wrangler.jsonc` and verify the secret binding separately. Repeat the [collector access checks](collector.md#prepare-the-collector) after deployment. For initial setup, deploy with the audience unset and verify Access blocks unauthenticated clients. A request with the designated token should reach the disabled Worker and return 404. Then set the audience, repeat the checks and verify them again after a normal deployment. If access checks fail, remove the binding with `npx wrangler secret delete PI_AUDIENCE`, confirm the Worker returns no data and leave Access in place.
 
 ## Verify a publication
 
