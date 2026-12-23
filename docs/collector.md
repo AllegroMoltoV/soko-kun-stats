@@ -13,6 +13,10 @@ After host handoff, use closed historical totals for the first manual sync. Keep
 
 Verify fresh daily observations and delivery for both catalogs before enabling the [persistent timer](../pi/soko-stats.timer). Historical totals alone cannot verify file collection. The timer runs at 03:00 UTC (12:00 JST). Verify the [closed date range](data.md#private-export) before comparing the [offline report](data.md#offline-report) with the archive. For file-level changes, wait for two consecutive closed dates with successful file observations.
 
+## Diagnose a rejected request
+
+Use the collector's identifying User-Agent for access checks. A 403 with [Cloudflare error 1010](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/) can occur with the default Python urllib client before Access checks the service token. Check the installed collector version before rotating credentials. Keep the zone's security settings in place.
+
 ## Resume or repair
 
 The collector stores a validated JSON packet per UTC date in `/var/lib/soko-stats/stats.sqlite`. It resumes on the day after the latest committed date. The collector reserves a sibling SQLite file ending in `.lock` for the duration of each import or correction. A competing writer exits immediately. Wait for the active job to finish before retrying. Leave the lock file in place. Before upgrading, stop the timer and wait for any running collector to exit. Install and verify the replacement before restoring the previous timer state.
