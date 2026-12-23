@@ -127,3 +127,38 @@ test('ordinary deployment resumes both catalogs after an explicit pause',async()
   await worker.scheduled({},env);
   assert.deepEqual(received,[['obs',1],['audio',1]]);
 });
+
+test('GitHub metrics distinguish retries, shared observations, missing headers and exhausted quota',async t=>{
+  const DB=database(), logs=[];
+  const now=Date.now(), today=date(now);
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(console,'log',line=>logs.push(JSON.parse(line)));
+  const errors=t.mock.method(console,'error',()=>{});
+  const responses=[
+    Response.json({id:7,private:false},{headers:{'x-ratelimit-remaining':'8'}}),
+    Response.json([],{headers:{'x-ratelimit-remaining':'7'}}),
+    new Response('sensitive',{status:403,headers:{'x-ratelimit-remaining':'0'}}),
+    new Response('sensitive',{status:404,headers:{'x-ratelimit-remaining':'-1'}})
+  ];
+  const request=t.mock.method(globalThis,'fetch',async()=>{
+    if (!responses.length) throw new Error('sensitive');
+    return responses.shift();
+  });
+  const env={DB,WAREHOUSES:'obs,audio',GITHUB_TOKEN:'sensitive'};
+  for (const key of ['obs','audio']) {
+    DB.prepare('INSERT INTO publication VALUES(?,?,0)').bind(key,today).run();
+    const ids=key==='obs'?[7,8]:[7,8,9];
+    for (const id of ids) {
+      const tried=key==='obs' && id===7 ? Date.parse(shift(today,-1)) : Date.parse(today)+id;
+      DB.prepare('INSERT INTO attempts VALUES(?,?,?)').bind(key,id,tried).run();
+    }
+    env[key.toUpperCase()]={targets:()=>ids.map(id=>({...target,id,repo:'example-'+id})),publish(){}};
+  }
+  await worker.scheduled({},env);
+  assert.equal(request.mock.callCount(),5);
+  assert.deepEqual(logs.filter(row=>row.event==='github'),[
+    {event:'github',warehouse:'obs',day:today,requests:3,responses:3,rateSamples:3,minRemaining:0,retries:1},
+    {event:'github',warehouse:'audio',day:today,requests:2,responses:1,rateSamples:0,minRemaining:null,retries:2}
+  ]);
+  assert.doesNotMatch(JSON.stringify([logs,errors.mock.calls.map(c=>c.arguments)]),/sensitive/);
+});
