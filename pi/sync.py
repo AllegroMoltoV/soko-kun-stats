@@ -1,5 +1,6 @@
 """Synchronize closed UTC days using a read-only Access service token."""
 import argparse
+from contextlib import closing, contextmanager
 from datetime import date, timedelta
 import json
 import os
@@ -51,15 +52,33 @@ def validate(packet, day):
                 require(item["total"] == totals[item["repo"]])
 
 
+@contextmanager
+def writer(db):
+    # A separate SQLite lock spans HTTP requests and individual day commits.
+    path = db.execute("PRAGMA database_list").fetchone()[2]
+    if not path:
+        yield
+        return
+    with closing(sqlite3.connect(path + ".lock", timeout=0)) as lock:
+        lock.execute("BEGIN IMMEDIATE")
+        yield
+
+
 def sync(db, read, correction=None):
+    with writer(db):
+        import_days(db, read, correction)
+
+
+def import_days(db, read, correction):
     db.execute("CREATE TABLE IF NOT EXISTS days(day TEXT PRIMARY KEY, payload TEXT NOT NULL)")
     bounds = read(None)
     require(bounds["version"] == 1)
     first, last = map(date.fromisoformat, (bounds["first"], bounds["through"]))
-    low, high = db.execute("SELECT min(day), max(day) FROM days").fetchone()
-    if low:
-        require(first == date.fromisoformat(low))
-    day = date.fromisoformat(high) + ONE if high else first
+    day = first
+    for (stored,) in db.execute("SELECT day FROM days ORDER BY day"):
+        if stored != day.isoformat() or day > last:
+            raise ValueError("Local dates differ from the export range. Rebuild a separate copy.")
+        day += ONE
     if correction:
         require(first <= correction < day and correction <= last)
         day = last = correction
@@ -67,8 +86,12 @@ def sync(db, read, correction=None):
         packet = read(day)
         validate(packet, day)
         with db:
-            db.execute("INSERT OR REPLACE INTO days VALUES (?, ?)",
-                       (day.isoformat(), json.dumps(packet, separators=(",", ":"))))
+            payload = json.dumps(packet, separators=(",", ":"))
+            if correction:
+                updated = db.execute("UPDATE days SET payload=? WHERE day=?", (payload, day.isoformat()))
+                require(updated.rowcount == 1)
+            else:
+                db.execute("INSERT INTO days VALUES (?, ?)", (day.isoformat(), payload))
         day += ONE
 
 
@@ -90,14 +113,33 @@ def report(db):
     pair = db.execute("SELECT day,payload FROM days ORDER BY day DESC LIMIT 2").fetchall()
     if not pair:
         return []
-    current = metrics(json.loads(pair[0][1]))
-    before = metrics(json.loads(pair[1][1])) if len(pair) == 2 else {}
-    result = []
+    if len(pair) == 2:
+        require(date.fromisoformat(pair[0][0]) == date.fromisoformat(pair[1][0]) + ONE)
+    latest = json.loads(pair[0][1])
+    previous = json.loads(pair[1][1]) if len(pair) == 2 else None
+    current = metrics(latest)
+    before = metrics(previous) if previous else {}
+    sources = {(d["warehouse"], d["repo"]): d["status"] for d in latest["daily"]}
+    owners = {}
+    if previous:
+        releases = {e["release"]: e["repo"] for e in previous["editions"]}
+        owners.update({("release", rid): repo for rid, repo in releases.items()})
+        owners.update({("asset", f["asset"]): releases[f["release"]] for f in previous["files"]})
+    result = [] if current else [[pair[0][0], "day", None, "empty", None, None]]
     for key in sorted(current.keys() | before.keys()):
         value, old = current.get(key), before.get(key)
         change = value - old if old is not None and value is not None else None
-        state = ("absent" if key not in current else "missing" if value is None
-                 else "no_baseline" if old is None else "comparable")
+        if key not in current:
+            if key in owners:
+                state = "outside_response" if ("repo", owners[key]) in current else "unobserved"
+            else:
+                state = "unobserved" if key[0] == "repo" else "absent"
+        elif value is None:
+            state = "missing"
+        elif sources.get(key) == "legacy":
+            state = "legacy"
+        else:
+            state = "no_baseline" if old is None else "comparable"
         result.append([pair[0][0], *key, state, value, change])
     return result
 
@@ -119,9 +161,9 @@ def main():
         with client.open(Request(path, headers=headers), timeout=30) as response:
             return json.load(response)
 
-    db = sqlite3.connect(opt.database)
-    sync(db, read, opt.replace)
-    print(json.dumps(report(db)))
+    with closing(sqlite3.connect(opt.database)) as db:
+        sync(db, read, opt.replace)
+        print(json.dumps(report(db)))
 
 
 if __name__ == "__main__":
