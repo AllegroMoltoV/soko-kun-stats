@@ -4,7 +4,7 @@ Daily GitHub Release observations and weekly rankings for the OBS and audio plug
 
 The Worker collects daily counts in one D1 archive. The [OBS catalog](https://github.com/AllegroMoltoV/plugin-soko-kun) and [audio catalog](https://github.com/AllegroMoltoV/audio-plugin-soko-kun) each decide which plugins to list. Each site serves rankings from its own database, even when collection or offline analysis is unavailable.
 
-Use `npm run deploy` to test and deploy both catalogs on a 15-minute schedule. See [deployment modes](docs/operations.md#select-the-deployment-mode) to pause or resume collection.
+Use `npm run deploy` to test and deploy the statistics Worker. It updates both catalogs every 15 minutes. See [deployment modes](docs/operations.md#select-the-deployment-mode) to pause or resume collection.
 
 - [Data contract](docs/data.md)
 - [Deployment and recovery](docs/operations.md)

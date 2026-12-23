@@ -2,7 +2,7 @@
 
 ## Select the deployment mode
 
-Before deploying, manually run the [publication queries](#verify-a-publication). Require both `obs` and `audio` rows with their ranking cutoffs and generation counters. Schema migrations alone cannot restore these values. If a row is missing, suspend collection and restore the shared D1 from a verified backup. Reconcile the history and counters with both catalogs before resuming. A producer generation must never regress behind the accepted generation.
+Before an ordinary deployment or a resume, manually run the [publication queries](#verify-a-publication). Require both `obs` and `audio` rows with their ranking cutoffs and generation counters. Schema migrations alone cannot restore these values. If a row is missing, use the explicit pause command (which does not require either row) and restore the shared D1 from a verified backup. Reconcile the history and counters with both catalogs before resuming. A producer generation must never regress behind the accepted generation.
 
 Run `npm ci` from the repository root. Check the active version, Cron trigger, database and service bindings before and after each deployment. Both catalogs must expose the named `Statistics` entrypoint. Keep a dedicated public-read-only GitHub credential in the Worker secret `GITHUB_TOKEN`. When rotating it, verify a fresh observation before revoking the previous credential.
 
