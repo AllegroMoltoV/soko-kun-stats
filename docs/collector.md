@@ -1,0 +1,21 @@
+# Synchronize the offline copy
+
+## Prepare the collector
+
+Wait for both catalog migrations and the host handoff. The initial import must include the earliest retained date from both catalogs. Keep the existing receiver, network configuration and credentials separate.
+
+1. Protect a dedicated HTTPS endpoint with a Cloudflare Access Service Auth policy limited to the collector's service token. Keep workers.dev and preview URLs disabled. Set `PI_AUDIENCE` to that application's audience only after the policy is in place.
+2. Verify rejection for an unauthenticated client and an unrelated service token. With the collector token verify the [range and a closed daily packet](data.md#private-export). Leave the timer off if any check fails.
+3. Use the unprivileged `soko-stats` account and the paths in the [service unit](../pi/soko-stats.service). Install [sync.py](../pi/sync.py) at `/opt/soko-stats/sync.py`. Protect the service environment file `/etc/soko-stats/credentials` and set `STATS_URL` to the HTTPS endpoint ending in `/v1/daily`, plus `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Keep values out of source control, command lines and logs.
+4. Check host capacity and set resource limits appropriate to the receiver's normal load. Run the service once before enabling the [persistent timer](../pi/soko-stats.timer). Confirm the receiver is unaffected and compare the imported dates, counts and totals with D1. The timer runs at 03:00 UTC.
+
+## Resume or repair
+
+The collector stores a validated JSON packet per UTC date in `/var/lib/soko-stats/stats.sqlite`. It resumes on the day after the latest committed date. Keep only one writer active.
+
+- After an interruption, restart the service. The previous successful dates remain committed.
+- For a known correction, stop the timer and wait for any active run to finish. Run the collector as the service account with the same protected environment and `--replace YYYY-MM-DD`. Only a previously imported date within the export range is eligible.
+- If the first available date changed or the copy was lost, use `--database` with a new empty path. Compare the rebuilt copy with the export before replacing the active database. Preserve the old copy until verification succeeds.
+- If credentials expire, rotate the service token, verify authorized and denied requests again and resume the timer. If host resources are constrained, stop only this timer and its service.
+
+The latest report compares the last two imported dates. Each row contains date, scope, ID, state, total and change. A null change indicates a missing side of the comparison. A decrease remains negative in this report even though the public ranking clamps decreases to zero.
