@@ -2,7 +2,7 @@
 
 ## Prepare the collector
 
-Wait for both catalog migrations and the host handoff. The initial import must include the earliest retained date from both catalogs. Keep the existing receiver, network configuration and credentials separate.
+Wait for the host handoff and verified daily observations from both catalogs. The initial import must include the earliest retained date from both catalogs. Keep the existing receiver, network configuration and credentials separate.
 
 1. Protect a dedicated HTTPS endpoint with a Cloudflare Access Service Auth policy limited to the collector's service token. Keep workers.dev and preview URLs disabled. Set `PI_AUDIENCE` to that application's audience only after the policy is in place.
 2. Verify rejection for an unauthenticated client and an unrelated service token. With the collector token verify the [range and a closed daily packet](data.md#private-export). Leave the timer off if any check fails.

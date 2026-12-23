@@ -6,9 +6,9 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "check": "node --check src/index.js",
-    "deploy:idle": "wrangler deploy",
-    "deploy:obs": "wrangler deploy --var WAREHOUSES:obs --triggers \"*/15 * * * *\"",
-    "deploy:both": "wrangler deploy --var WAREHOUSES:obs,audio --triggers \"*/15 * * * *\""
+    "predeploy": "npm test",
+    "deploy": "wrangler deploy",
+    "deploy:pause": "wrangler deploy --var WAREHOUSES:paused"
   },
   "devDependencies": {
     "wrangler": "4.173.1"
