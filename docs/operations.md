@@ -1,6 +1,6 @@
 # Operating the archive
 
-Apply the migrations before deployment. Keep warehouse bindings and schedules disabled until the catalog entrypoints and read-only GITHUB_TOKEN are ready. Import the retained per-catalog totals as legacy data and compare keys and totals before enabling publication. Keep each catalog on local reads until a complete publication has been verified.
+Apply the migrations before deployment. Keep warehouse bindings and schedules disabled until the catalog entrypoints and read-only GITHUB_TOKEN are ready. Export retained totals as a JSON array of repo (numeric GitHub ID), day and total. Run `node src/import.js obs <path>` or use audio as the first argument. Review the generated SQL before applying it to the statistics database. The last statement initializes publication with the latest retained date minus 15 days and generation zero. A repeat import only updates legacy values and preserves the publication counter. Compare every key and total before enabling publication. Do not import over native observations. Keep each catalog on local reads until a complete publication has been verified.
 
 To pause collection, remove the schedule. Preserve D1. For a rollback, keep the independent inspection progress and restore the active window to the catalog before switching reads back.
 

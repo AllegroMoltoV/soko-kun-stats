@@ -34,10 +34,11 @@ async function sync(env, warehouse, day, limit) {
   const service = env[warehouse.toUpperCase()];
   const targets = validateTargets(await service.targets(warehouse));
   const state = await statement(db,'SELECT * FROM publication WHERE warehouse=?',warehouse).first();
-  if (!state) return; // Import has not finished.
+  if (!state) return false; // Import has not finished.
   const attempts = new Map((await all(db,'SELECT * FROM attempts WHERE warehouse=?',warehouse)).map(t=>[t.repo,t.tried]));
   const done = new Set((await all(db,"SELECT repo FROM daily WHERE warehouse=? AND day=? AND status!='missing'",warehouse,day)).map(r=>r.repo));
   const observed = new Set((await all(db,'SELECT repo FROM observations WHERE day=?',day)).map(r=>r.repo));
+  check(date(Date.now())===day);
   const missing = targets.filter(t=>!done.has(t.id)).sort((a,b)=>(attempts.get(a.id)??0)-(attempts.get(b.id)??0));
   const ops = [];
   for (let i=0; i<missing.length; i+=100) {
@@ -58,11 +59,13 @@ async function sync(env, warehouse, day, limit) {
       if (/GitHub (401|429|403)/.test(error.message)) break;
     }
   }
+  check(date(Date.now())===day);
   const {cutoff,generation} = await statement(db,'UPDATE publication SET generation=generation+1 WHERE warehouse=? RETURNING *',warehouse).first();
   const rows = await all(db,'SELECT repo,day,total FROM daily WHERE warehouse=? AND day>=? AND day<=? AND total IS NOT NULL',warehouse,cutoff,day);
   const entries = rank(targets,rows);
   await service.publish({warehouse,generation,entries});
   console.log(JSON.stringify({warehouse,generation,recorded,remaining:missing.length-recorded}));
+  return true;
 }
 
 export default {
@@ -72,12 +75,15 @@ export default {
     const day = date(Date.now());
     check(env.GITHUB_TOKEN);
     // Cap the number of requests and D1 calls across both catalogs.
+    let complete=true;
     for (const key of warehouses) {
       check(['obs','audio'].includes(key));
-      try { await sync(env,key,day,Math.floor(6/warehouses.length)); }
-      catch (e) { console.error('catalog update failed',key,e.message); }
+      try { if (!await sync(env,key,day,Math.floor(6/warehouses.length))) complete=false; }
+      catch (e) { complete=false; console.error('catalog update failed',key,e.message); }
     }
-    await statement(env.DB,'INSERT OR REPLACE INTO archive VALUES(1,?)',shift(day,-1)).run();
+    if (complete && date(Date.now())===day) {
+      await statement(env.DB,'INSERT INTO archive VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET through=max(through,excluded.through)',shift(day,-1)).run();
+    }
   },
   async fetch(request,env,ctx) {
     // Disabled until an Access application and its service identity are provisioned.
