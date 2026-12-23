@@ -31,7 +31,7 @@ The Worker orders candidates by weekly increase, then repository name using `loc
 
 ## Private export
 
-`GET /v1/daily` returns `version`, `first` and `through`. Adding `?day=YYYY-MM-DD` returns a [version 1 daily packet](../contracts/day.json). IDs are decimal strings. The counts array follows the order `daily`, `observations`, `editions`, `files`.
+`GET /v1/daily` returns `version`, `first` and `through`. An empty `?day=` also returns this range. Adding `?day=YYYY-MM-DD` returns a [version 1 daily packet](../contracts/day.json). IDs are decimal strings. The counts array follows the order `daily`, `observations`, `editions`, `files`.
 
 A successful run across all enabled catalogs can close the preceding UTC date even if some repositories are missing. A date in range can have empty arrays. Closed dates are protected against late native inserts. Legacy imports can still add historical data.
 

@@ -14,7 +14,7 @@ All three modes require the named `Statistics` entrypoints in both catalogs. Cha
 
 ## Prepare a catalog
 
-1. Apply the catalog and statistics migrations to their respective databases. Keep each catalog in `local`. Confirm both entrypoints with `npm run deploy:idle` before first use. During the audio migration keep OBS running.
+1. Apply the catalog and statistics migrations to their respective databases. Keep only the catalog awaiting migration in `local`. Leave OBS in `live` during the audio cutover. Confirm both entrypoints with `npm run deploy:idle` before first use. During the audio migration keep OBS running.
 2. Register a dedicated public-read-only GitHub credential as the statistics Worker secret `GITHUB_TOKEN`. Never copy a catalog OAuth secret. For rotation, install the replacement, verify a new successful observation, then revoke the previous credential.
 3. Back up the catalog history and the shared D1 separately. Keep exports outside version control. Run this query on the selected catalog and save only the result array as JSON.
 
