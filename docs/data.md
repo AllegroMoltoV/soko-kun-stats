@@ -27,12 +27,12 @@ The [OBS](https://github.com/AllegroMoltoV/plugin-soko-kun/blob/main/docs/design
 | `targets(warehouse)` | Returns every non-removed repository with numeric `id`, `owner` and `repo`. |
 | `publish({warehouse, generation, entries})` | Sends the full roster. Each entry contains `id`, `repo`, `day`, `total` and `weekly`. The three measurements are null if the window contains no successful total. |
 
-The Worker orders candidates by weekly increase, then repository name using `localeCompare`. Each catalog accepts only a newer generation matching its current roster. In live mode the site applies its current listing policy and shows up to five positive increases. A newly hidden plugin therefore leaves the ranking without waiting for another delivery.
+The Worker orders candidates by weekly increase, then repository name using `localeCompare`. Each catalog accepts only a newer generation matching its current roster. The site applies its current listing policy and shows up to five positive increases. A newly hidden plugin therefore leaves the ranking without waiting for another delivery.
 
 ## Private export
 
 `GET /v1/daily` returns `version`, `first` and `through`. An empty `?day=` also returns this range. Adding `?day=YYYY-MM-DD` returns a [version 1 daily packet](../contracts/day.json). IDs are decimal strings. The counts array follows the order `daily`, `observations`, `editions`, `files`.
 
-A successful run across all enabled catalogs can close the preceding UTC date even if some repositories are missing. A date in range can have empty arrays. Closed dates are protected against late native inserts. Legacy imports can still add historical data.
+A successful run across all enabled catalogs can close the preceding UTC date even if some repositories are missing. A date in range can have empty arrays. Closed dates are protected against late native inserts.
 
 The endpoint returns 404 when disabled, 403 for an unexpected Access audience, 405 for a non-GET request to the enabled endpoint, 503 before a range is available and 400 for an invalid or out-of-range date.

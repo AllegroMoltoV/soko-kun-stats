@@ -88,7 +88,8 @@ test('scheduled jobs tolerate a failed warehouse, replays and a missing reposito
     assert.equal(result.entries.find(x=>x.id===8).total,null);
     assert.equal(result.generation,2);
     assert.equal(DB.prepare('SELECT count(*) AS n FROM archive').first().n,0);
-    env.WAREHOUSES='audio';
+    DB.prepare("INSERT INTO publication VALUES('obs','2020-01-01',0)").run();
+    env.OBS={targets:()=>[target],publish(){}};
     await worker.scheduled({},env);
     assert.equal(DB.prepare('SELECT through FROM archive').first().through,shift(date(Date.now()),-1));
   } finally {globalThis.fetch=orig}
@@ -99,4 +100,30 @@ test('two independent candidate lists with 200 repositories each',()=>{
     const rows=targets.flatMap(t=>Array.from({length:16},(_,i)=>({repo:t.id,day:shift(day,-i),total:(16-i)*t.id})));
     assert.deepEqual(rank(targets,rows).slice(0,5).map(t=>t.id),[199,198,197,196,195].map(i=>i+offset));
   }
+});
+
+
+test('ordinary deployment resumes both catalogs after an explicit pause',async()=>{
+  const config=JSON.parse(readFileSync('wrangler.jsonc','utf8'));
+  const {scripts}=JSON.parse(readFileSync('package.json','utf8'));
+  assert.equal(scripts.deploy,'wrangler deploy');
+  assert.equal(scripts['deploy:pause'],'wrangler deploy --var WAREHOUSES:paused');
+  assert.deepEqual(config.triggers.crons,['*/15 * * * *']);
+  assert.deepEqual(config.services.map(s=>[s.binding,s.service,s.entrypoint]).sort(),[
+    ['AUDIO','audio-plugin-soko-kun-production','Statistics'],
+    ['OBS','plugin-soko-kun-production','Statistics']
+  ]);
+  const DB=database(), received=[];
+  const env={DB,GITHUB_TOKEN:'example',...config.vars};
+  const today=date(Date.now());
+  for (const key of ['obs','audio']) {
+    DB.prepare('INSERT INTO publication VALUES(?,?,0)').bind(key,today).run();
+    DB.prepare("INSERT INTO daily VALUES(?,?,?,5,'legacy')").bind(key,target.id,today).run();
+    env[key.toUpperCase()]={targets:()=>[target],publish:p=>received.push([p.warehouse,p.generation])};
+  }
+  await worker.scheduled({},{...env,WAREHOUSES:'paused'});
+  assert.deepEqual(received,[]);
+  assert.equal(DB.prepare('SELECT count(*) AS n FROM archive').first().n,0);
+  await worker.scheduled({},env);
+  assert.deepEqual(received,[['obs',1],['audio',1]]);
 });

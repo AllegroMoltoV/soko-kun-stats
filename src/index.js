@@ -34,7 +34,7 @@ async function sync(env, warehouse, day, limit) {
   const service = env[warehouse.toUpperCase()];
   const targets = validateTargets(await service.targets(warehouse));
   const state = await statement(db,'SELECT * FROM publication WHERE warehouse=?',warehouse).first();
-  if (!state) return false; // Import has not finished.
+  check(state);
   const attempts = new Map((await all(db,'SELECT * FROM attempts WHERE warehouse=?',warehouse)).map(t=>[t.repo,t.tried]));
   const done = new Set((await all(db,"SELECT repo FROM daily WHERE warehouse=? AND day=? AND status!='missing'",warehouse,day)).map(r=>r.repo));
   const observed = new Set((await all(db,'SELECT repo FROM observations WHERE day=?',day)).map(r=>r.repo));
@@ -70,14 +70,14 @@ async function sync(env, warehouse, day, limit) {
 
 export default {
   async scheduled(_event, env) {
-    const warehouses = env.WAREHOUSES.split(',').filter(Boolean);
-    if (!warehouses.length) return;
+    if (env.WAREHOUSES === 'paused') return;
+    check(env.WAREHOUSES === 'obs,audio');
+    const warehouses = env.WAREHOUSES.split(',');
     const day = date(Date.now());
     check(env.GITHUB_TOKEN);
     // Cap the number of requests and D1 calls across both catalogs.
     let complete=true;
     for (const key of warehouses) {
-      check(['obs','audio'].includes(key));
       try { if (!await sync(env,key,day,Math.floor(6/warehouses.length))) complete=false; }
       catch (e) { complete=false; console.error('catalog update failed',key,e.message); }
     }
