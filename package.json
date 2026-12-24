@@ -11,6 +11,7 @@
     "deploy:pause": "wrangler deploy --var WAREHOUSES:paused"
   },
   "devDependencies": {
+    "miniflare": "5.20261208.1",
     "wrangler": "4.173.1"
   }
 }
